@@ -1,0 +1,41 @@
+# Xcode's compiler is needed for arm64e (A12 and newer) on iOS 15+; the Linux toolchain emits the old ABI.
+name: Build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Layout tests
+        run: make -C tests
+      - name: Install Theos
+        run: |
+          brew install ldid-procursus make
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/theos/theos "$RUNNER_TEMP/theos"
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks "$RUNNER_TEMP/sdks"
+          git -C "$RUNNER_TEMP/sdks" sparse-checkout set iPhoneOS16.5.sdk
+          mv "$RUNNER_TEMP/sdks/iPhoneOS16.5.sdk" "$RUNNER_TEMP/theos/sdks/"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+      - name: Package (rootful and rootless)
+        run: |
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+          make package FINALPACKAGE=1
+          make clean
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          for deb in packages/*.deb; do
+            dir=$(mktemp -d)
+            dpkg-deb -x "$deb" "$dir" 2>/dev/null || (cd "$dir" && ar x "$OLDPWD/$deb" && tar xf data.tar.*)
+            dylib=$(find "$dir" -name CCEdit.dylib)
+            echo "$deb"; otool -fh "$dylib"
+            # New-ABI arm64e slices carry a ptrauth version in the top byte of the subtype.
+            lipo -thin arm64e "$dylib" -output "$dir/arm64e" && otool -hv "$dir/arm64e"
+            [ "$(xxd -s 11 -l 1 -p "$dir/arm64e")" != "00" ] || { echo "old arm64e ABI"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CCEdit
+          path: packages/*.deb
+          if-no-files-found: error

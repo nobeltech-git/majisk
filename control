@@ -1,0 +1,10 @@
+Package: com.majisk.ccedit
+Name: CCEdit
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: iOS 18 style Control Center editing for iOS 15 and 16.
+ Tap the pencil to move, resize, add and remove controls right inside Control Center.
+Maintainer: majisk
+Author: majisk
+Section: Tweaks
+Depends: mobilesubstrate, firmware (>= 15.0), firmware (<< 17.0)
