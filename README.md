@@ -14,7 +14,7 @@ and its third-party modules show up in the add sheet.
 
 ## Install
 
-Every push builds two packages: download the `CCEdit` artifact from the latest run under **Actions**.
+Every push builds two packages: download a `CCEdit-macos-*` artifact (they are equivalent) from the latest run under **Actions**.
 
 | Jailbreak | Package |
 | --- | --- |
